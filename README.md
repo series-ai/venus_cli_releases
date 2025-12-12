@@ -9,16 +9,11 @@ A command-line interface tool for managing HTML5 games on the Venus platform. Th
 - [Configuration](#configuration)
 - [Commands](#commands)
   - [login](#login)
-  - [create-game](#create-game)
-  - [update-game](#update-game)
-  - [publish-game](#publish-game)
-  - [update-and-publish-game](#update-and-publish-game)
+  - [init](#init)
+  - [deploy](#deploy)
   - [list-games](#list-games)
-  - [configure-game](#configure-game)
-  - [use-env](#use-env)
-  - [list-envs](#list-envs)
   - [update](#update)
-- [Environment Variables](#environment-variables)
+  - [game](#game-commands)
 - [Usage Examples](#usage-examples)
 - [Troubleshooting](#troubleshooting)
 
@@ -65,21 +60,17 @@ You should see the list of available commands and options.
 
 ## Quick Start
 
-### Publishing NEW game to Venus
+### Publishing a NEW game to Venus
 
 ```bash
 # 1. Login to Venus (required for authentication)
 venus login
 
-# 2. Create a new game (creates game.config.json automatically)
-venus create-game --name "My Game" --path "./dist"
+# 2. Initialize a new game (creates game.config.json automatically)
+venus init
 
-# 3. Publish your game to the selected environment
-venus publish-game --env prod
-
-# Or create new versions and publish
-venus update-game --bump patch
-venus publish-game --env prod
+# 3. Deploy your game
+venus deploy
 
 # List your games
 venus list-games
@@ -95,41 +86,33 @@ Before using the CLI, you need to authenticate with your Venus account:
 venus login
 ```
 
-This will open a browser window for you to sign in with your Venus credentials. Your session will be saved locally in `~/.venus_cli/` (or `%USERPROFILE%\.venus_cli\` on Windows) and automatically refreshed when needed.
+This will open a browser window for you to sign in with your Venus credentials. Your session will be saved locally in `~/.venus/` (or `%APPDATA%\.venus\` on Windows) and automatically refreshed when needed.
 
 **Login Options:**
 - `--force`: Force a new login even if you're already authenticated
+- `--env`: Specify the environment to login to
 
 **Note:** Your credentials are stored securely on your local machine. The CLI never stores your password directly.
 
-### Environments
+### Game Configuration
 
-The CLI comes with pre-configured environments:
-- **local**: For local development (`http://localhost:5001`)
-- **dev**: Development environment
-- **prod**: Production environment (default)
+The CLI uses a `game.config.json` file to store your game's configuration:
 
-The default environment is `prod`. You can switch between environments or check which one is active.
-
-#### Switching Between Environments
-
-```bash
-# Switch to dev environment
-venus use-env dev
-
-# Switch to production environment
-venus use-env prod
-
-# Switch to local environment
-venus use-env local
+```json
+{
+  "gameId": "your-game-id",
+  "relativePathToBuildFolder": "./dist",
+  "usesPreloader": false
+}
 ```
 
-#### Listing Environments
+This file is created automatically when you run `venus init` and makes future deployments easier by storing your game ID and build path.
 
-```bash
-# See all available environments and which is active
-venus list-envs
-```
+### Data Storage Locations
+
+The Venus CLI stores configuration data in the following locations:
+- **Session data**: `~/.venus_cli/` (macOS/Linux) or `%USERPROFILE%\.venus_cli\` (Windows)
+- **Game configuration**: `game.config.json` in your project directory
 
 ## Commands
 
@@ -143,63 +126,58 @@ venus login
 
 **Options:**
 - `--force`: Force a new login even if you're already authenticated
+- `--env`: Specify the environment to login to
 
 **What it does:**
 1. Opens a browser window for authentication
 2. Saves your session locally in `~/.venus_cli/`
 3. Automatically refreshes your session when it expires
 
-**Note:** You need to login before using commands like `create-game`, `update-game`, `publish-game`, and `list-games`.
+**Note:** You need to login before using commands like `init`, `deploy`, and `list-games`.
 
-### create-game
+### init
 
-Creates a new HTML5 game application on Venus.
+Initializes a new game on Venus. This is the first command you should run when setting up a new game.
 
 ```bash
-venus create-game --name "My Awesome Game" --path "/path/to/game/dist"
+venus init
 ```
 
 **Options:**
-- `--name` (required): The name of your game
-- `--path` (required): Path to your game's distribution/build folder
+- `--name`: The name of your game
+- `--description`: Description of your game
+- `--build-path`: Path to your game's distribution/build folder
+- `--uses-preloader`: Whether the game uses the Venus SDK
+- `--override`: Should override old game config file if it exists
+- `--env`: Environment to create the game in
 
 **What it does:**
-1. Zips your game distribution folder
-2. Uploads the zip file to Venus storage
-3. Creates a new game with an initial version (0.0.1)
-4. Returns the created game ID
-5. Creates a `game.config.json` file in your current directory with the game ID and path
+1. Prompts for game details (name, description, build path) if not provided
+2. Creates a new game on Venus
+3. Creates a `game.config.json` file in your current directory with the game ID and settings
 
-**About game.config.json:**
+**Interactive Mode:**
+If you don't provide options, the CLI will prompt you for:
+- Game Name
+- Game Description
+- Path to game build folder (default: `./dist`)
+- Whether your game uses the Venus SDK
 
-This file stores your game's configuration and makes future updates easier. It should be located in the root of your project directory (where you run venus commands):
-```json
-{
-  "gameId": "your-game-id",
-  "relativePathToDistFolder": "./dist"
-}
-```
+### deploy
 
-With this file, you can run `venus update-game` and `venus publish-game` without specifying the game ID or path!
-
-**Note:** After creating a game, you'll need to use `publish-game` to make it visible in a specific environment.
-
-### update-game
-
-Creates a new version of your game with updated content.
+Deploys a new version of your game. This is the main command for publishing updates.
 
 ```bash
-# Using game.config.json (recommended - created by venus create-game)
-venus update-game --bump patch
-
-# Or specify manually
-venus update-game --id "your-game-id" --path "/path/to/game/dist" --bump patch
+venus deploy
 ```
 
 **Options:**
-- `--id` (optional): The game ID to update. If not provided, reads from `game.config.json`
-- `--path` (optional): Path to your updated game's distribution/build folder. If not provided, reads from `game.config.json`
-- `--bump` (optional, default: `patch`): Version bump type - `major`, `minor`, or `patch`
+- `--game-id`: The game ID to deploy (reads from `game.config.json` if not provided)
+- `--build-path`: Path to your game's distribution/build folder
+- `--bump`: Version bump type - `major`, `minor`, or `patch` (default: `minor`)
+- `--uses-preloader`: Whether the game uses the Venus SDK
+- `--public`: Make this version visible on the explore page
+- `--env`: Environment to deploy to
 
 **Version Bumping:**
 - `major`: 1.0.0 → 2.0.0 (breaking changes)
@@ -210,85 +188,20 @@ venus update-game --id "your-game-id" --path "/path/to/game/dist" --bump patch
 1. Zips your game distribution folder
 2. Uploads the new version to Venus storage
 3. Creates a new version entry for your game
-4. Does NOT automatically publish the version - use `publish-game` for that
+4. Updates the `dev` tag to point to the new version
+5. Optionally sets the version as public (visible in explore page)
+6. Returns OneLink URLs for both public and unlisted access
 
-**Note:** If you have a `game.config.json` file in your current directory (created by `venus create-game`), the `--id` and `--path` options are optional. The command will use the values from the config file unless you explicitly override them.
-
-### publish-game
-
-Makes your game visible in a specific environment by publishing the latest version.
-
+**Example:**
 ```bash
-# Publish to dev environment
-venus publish-game --env dev
+# Deploy with default settings (uses game.config.json)
+venus deploy
 
-# Publish to production
-venus publish-game --env prod
+# Deploy with a patch bump
+venus deploy --bump patch
 
-# Skip confirmation prompt
-venus publish-game --env prod --yes
-```
-
-**Options:**
-- `--env`: The environment name to publish to (e.g., `local`, `dev`, `prod`). If not specified, uses the active environment.
-- `--yes`: Skip the confirmation prompt
-- `--id`: Game ID to publish (optional, reads from `game.config.json` if not provided)
-
-**What it does:**
-1. Fetches your game information from `game.config.json` (or uses the `--id` option)
-2. Gets the latest version of your game
-3. Asks for confirmation (unless `--yes` is used)
-4. Publishes that version to the specified environment
-5. Returns a OneLink URL for accessing the game
-
-**Important:**
-- Uses `game.config.json` to determine which game to publish (if `--id` is not provided)
-- If `--env` is not specified, uses the currently active environment (check with `venus list-envs`)
-- You must be logged in to publish games
-
-**Example workflow:**
-```bash
-# Create a new version with your latest changes
-venus update-game --bump patch
-
-# Publish to dev environment for testing
-venus publish-game --env dev
-
-# Once tested, publish to production
-venus publish-game --env prod --yes
-```
-
-### update-and-publish-game
-
-A convenience command that updates your game to a new version and immediately publishes it.
-
-```bash
-# Update with patch bump and publish to dev
-venus update-and-publish-game --bump patch --env dev
-
-# Update with minor bump and publish to prod (with confirmation skip)
-venus update-and-publish-game --bump minor --env prod --yes
-
-# Use defaults from game.config.json
-venus update-and-publish-game
-```
-
-**Options:**
-- `--id`: Game ID to update (optional, reads from `game.config.json` if not provided)
-- `--path`: Path to game distribution folder (optional, reads from `game.config.json` if not provided)
-- `--bump`: Version bump type - `major`, `minor`, or `patch` (default: `patch`)
-- `--env`: Environment to publish to (default: active environment)
-- `--yes`: Skip confirmation prompt
-
-**What it does:**
-1. Runs `update-game` with the specified options
-2. If update succeeds, runs `publish-game` with the specified environment
-3. Returns the OneLink URL for the published game
-
-This is equivalent to running:
-```bash
-venus update-game --bump patch
-venus publish-game --env dev
+# Deploy and make public immediately
+venus deploy --public
 ```
 
 ### list-games
@@ -299,47 +212,14 @@ Lists all your games on Venus.
 venus list-games
 ```
 
+**Options:**
+- `--env`: Environment to list games from
+
 **Output includes:**
-- App ID
+- Game ID
 - Game name
 - Current version
 - Last update timestamp
-
-### configure-game
-
-Configure your game.config.json for ease of deployment.
-
-```bash
-venus configure-game --id "your-app-id" --path "./dist"
-```
-
-**Options:**
-- `--id` (required): The app ID of your game
-- `--path` (required): Relative path to your game's distribution/build folder
-
-**What it does:**
-Creates or updates the `game.config.json` file in your current directory, making future deployments easier by storing your game ID and path.
-
-### use-env
-
-Switch to a different environment.
-
-```bash
-venus use-env dev
-```
-
-**Argument:**
-- Environment name: The name of the environment to use (e.g., `local`, `dev`, `prod`)
-
-### list-envs
-
-List all available environments.
-
-```bash
-venus list-envs
-```
-
-Shows all pre-configured environments (local, dev, prod) and which one is currently active.
 
 ### update
 
@@ -362,160 +242,338 @@ venus update
 - Creates a backup of the old executable (.bak file)
 - The update process is automatic and seamless
 
-**Note:** The CLI automatically checks for updates when you run any command and will display a notification if a new version is available. You can then run `venus update` at your convenience to upgrade.
+**Note:** The CLI automatically checks for updates when you run any command and will display a notification if a new version is available.
 
-**Example output:**
-```
-Current version: 1.0.0
-Latest version: 1.1.0
-✅ Version 1.1.0 has been installed.
-```
+## Game Commands
 
-or if already up to date:
+Advanced commands for managing your game are available under the `game` subcommand.
 
-```
-Current version: 1.1.0
-Latest version: 1.1.0
-You are already up to date.
+### game info
+
+Prints detailed information about your game.
+
+```bash
+venus game info
 ```
 
-## Environment Variables
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to fetch info from
 
-Currently, the CLI does not use environment variables for configuration. All settings are managed through the `venus login` and `venus use-env` commands.
+**Output includes:**
+- Game ID
+- Name
+- Description
+- Created date
+- Latest version
+- Tags and their configurations
 
-### Data Storage Locations
+### game configure
 
-The Venus CLI stores configuration data in the following locations:
-- **Session data**: `~/.venus_cli/` (macOS/Linux) or `%USERPROFILE%\.venus_cli\` (Windows)
-- **Game configuration**: `game.config.json` in your project directory
-- **Environment preferences**: Stored in the CLI data directory
+Update the local game configuration file.
+
+```bash
+venus game configure
+```
+
+**Options:**
+- `--game-id`: The game ID
+- `--build-path`: Path to your game's distribution/build folder
+- `--uses-preloader`: Whether the game uses the Venus SDK
+
+**What it does:**
+Creates or updates the `game.config.json` file in your current directory.
+
+### game set-name
+
+Updates the name of your game.
+
+```bash
+venus game set-name --name "New Game Name"
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--name`: The new name for your game
+- `--env`: Environment to update
+
+### game set-description
+
+Updates the description of your game.
+
+```bash
+venus game set-description --description "New description"
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--description`: The new description for your game
+- `--env`: Environment to update
+
+### game list-versions
+
+Lists all versions of your game.
+
+```bash
+venus game list-versions
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to list versions from
+
+### game upload-build
+
+Uploads a new build of your game without updating tags. Use this for advanced workflows where you want to upload a version but configure tags separately.
+
+```bash
+venus game upload-build
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--build-path`: Path to your game's distribution/build folder
+- `--bump`: Version bump type - `major`, `minor`, or `patch` (default: `minor`)
+- `--uses-preloader`: Whether the game uses the Venus SDK
+- `--env`: Environment to upload to
+
+**Note:** After uploading, you'll need to run `venus game update-tag` to make the version accessible.
+
+### game list-server-configs
+
+Lists all server configs for your game.
+
+```bash
+venus game list-server-configs
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to list configs from
+
+### game upload-server-config
+
+Uploads a new server config for your game.
+
+```bash
+venus game upload-server-config
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to upload to
+
+### game list-runtime-configs
+
+Lists all runtime configs for your game.
+
+```bash
+venus game list-runtime-configs
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to list configs from
+
+### game set-public
+
+Sets your game visible on the explore page in Venus.
+
+```bash
+venus game set-public
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--version`: Which version to set public (latest by default)
+- `--env`: Environment to update
+
+**What it does:**
+Makes your game discoverable in search results and visible on your public profile.
+
+### game set-private
+
+Hides your game from the explore page in Venus.
+
+```bash
+venus game set-private
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to update
+
+**Note:** The game will still be accessible via OneLink, but won't appear in search results.
+
+### game list-tags
+
+Lists all tags for your game.
+
+```bash
+venus game list-tags
+```
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--tag`: Filter by specific tag
+- `--env`: Environment to list tags from
+
+### game update-tag
+
+Updates or creates a tag for your game. Tags are used to point to specific versions with optional configurations.
+
+```bash
+venus game update-tag <tag-name>
+```
+
+**Arguments:**
+- `tag-name`: Name of the tag to update
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--version`: Version ID to point the tag to
+- `--server-config-id`: Server config ID to use
+- `--runtime-config-id`: Runtime config ID to use
+- `--unset-version`: Unset the version ID
+- `--unset-server-config-id`: Unset the server config ID
+- `--env`: Environment to update
+
+### game delete-tag
+
+Deletes a specific tag for your game.
+
+```bash
+venus game delete-tag <tag-name>
+```
+
+**Arguments:**
+- `tag-name`: Name of the tag to delete
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to delete from
+
+### game add-editors
+
+Add people who can edit your game.
+
+```bash
+venus game add-editors <emails>
+```
+
+**Arguments:**
+- `emails`: Email addresses of the editors to add (space-separated)
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to update
+
+### game remove-editors
+
+Remove people who can edit your game.
+
+```bash
+venus game remove-editors <emails>
+```
+
+**Arguments:**
+- `emails`: Email addresses of the editors to remove (space-separated)
+
+**Options:**
+- `--game-id`: The game ID (reads from `game.config.json` if not provided)
+- `--env`: Environment to update
 
 ## Usage Examples
 
-### Example 1: Creating and Publishing a New Game
+### Example 1: Creating and Deploying a New Game
 
 ```bash
 # Step 1: Login to Venus
 venus login
-# Opens browser for authentication
 
-# Step 2: Create your game
-venus create-game --name "Space Invaders HD" --path "./build/web"
-# Output: Game created with id 'abc123xyz'
-# Creates game.config.json automatically
+# Step 2: Initialize your game
+venus init
+# Prompts for: Game Name, Description, Build Path, Uses Venus SDK
 
-# Step 3: Publish to dev environment for testing
-venus publish-game --env dev
-# Output: Published game with OneLink
+# Step 3: Deploy your game
+venus deploy
 
-# Step 4: Once tested, publish to production
-venus publish-game --env prod
+# Step 4: Make it public (optional)
+venus game set-public
 ```
 
-### Example 2: Updating an Existing Game
+### Example 2: Deploying Updates
 
 ```bash
-# If you have game.config.json (created by venus create-game):
+# Make changes to your game...
+# Build your game to ./dist
 
-# Create a new version with patch bump (1.0.0 → 1.0.1)
-venus update-game --bump patch
+# Deploy with a patch bump (1.0.0 → 1.0.1)
+venus deploy --bump patch
 
-# Publish the new version to dev for testing
-venus publish-game --env dev
+# Deploy with a minor bump (1.0.1 → 1.1.0)
+venus deploy --bump minor
 
-# After testing, publish to production
-venus publish-game --env prod
+# Deploy with a major bump (1.1.0 → 2.0.0)
+venus deploy --bump major
 
-# Create a new version with a minor bump (1.0.1 → 1.1.0)
-venus update-game --bump minor
-venus publish-game --env prod
-
-# Create a new version with a major bump (1.1.0 → 2.0.0)
-venus update-game --bump major
-venus publish-game --env prod
-
-# If you don't have game.config.json, specify manually:
-venus update-game --id "abc123xyz" --path "./build/web" --bump patch
-venus publish-game --id "abc123xyz" --env prod
+# Deploy and make public immediately
+venus deploy --bump minor --public
 ```
 
 ### Example 3: Typical Development Workflow
 
 ```bash
-# Initial setup: Login
+# Initial setup
 venus login
+venus init
 
-# Create your game
-venus create-game --name "My Awesome Game" --path "./dist"
-# This creates game.config.json automatically
+# First deployment
+venus deploy
 
-# Publish to dev for initial testing
-venus publish-game --env dev
+# Iterate on your game...
+# Build your changes
 
-# Make changes to your game...
-# Build your game to ./dist
+# Quick deploy (uses game.config.json for all settings)
+venus deploy
 
-# Create a new version - super simple!
-venus update-game --bump patch
-# Uses game.config.json, defaults to patch bump (1.0.0 → 1.0.1)
+# Check your game info
+venus game info
 
-# Publish to dev for testing
-venus publish-game --env dev
-
-# After testing, publish to production
-venus publish-game --env prod
-
-# Major feature release
-venus update-game --bump minor        # 1.0.1 → 1.1.0
-venus publish-game --env dev          # Test first
-venus publish-game --env prod         # Then go live
-
-# Breaking changes
-venus update-game --bump major        # 1.1.0 → 2.0.0
-venus publish-game --env dev          # Test first
-venus publish-game --env prod         # Then go live
+# View all versions
+venus game list-versions
 
 # Check all your games
 venus list-games
 ```
 
-### Example 4: Multi-Environment Workflow
+### Example 4: Advanced Tag Management
 
 ```bash
-# Login first
-venus login
+# Upload a build without updating tags
+venus game upload-build --bump patch
 
-# List all available environments
-venus list-envs
+# Update the 'dev' tag to point to the new version
+venus game update-tag dev --version 1.0.2
 
-# Create your game
-venus create-game --name "My Game" --path "./dist"
+# List all tags
+venus game list-tags
 
-# Publish to different environments for testing
-venus publish-game --env dev        # Development testing
-venus publish-game --env prod       # Production release
-
-# Update and publish to all environments
-venus update-game --bump minor
-venus publish-game --env dev --yes
-venus publish-game --env prod --yes
-
-# Or use the combined command for quick iterations
-venus update-and-publish-game --bump patch --env dev --yes
+# Delete a custom tag
+venus game delete-tag beta
 ```
 
-### Example 5: Using the Combined Update and Publish Command
+### Example 5: Team Collaboration
 
 ```bash
-# Quick iteration: update and publish in one command
-venus update-and-publish-game --bump patch --env dev
+# Add editors to your game
+venus game add-editors "teammate@example.com"
 
-# With confirmation skip for automated workflows
-venus update-and-publish-game --bump minor --env prod --yes
+# Add multiple editors
+venus game add-editors "dev1@example.com dev2@example.com"
 
-# Use defaults from game.config.json and active environment
-venus use-env dev
-venus update-and-publish-game
+# Remove an editor
+venus game remove-editors "former-teammate@example.com"
 ```
 
 ## Troubleshooting
@@ -539,22 +597,21 @@ venus update-and-publish-game
 
 4. **"Unable to load game config" error**
    - Make sure you're running the command from the directory containing `game.config.json`
-   - Or provide `--id` and `--path` options manually (for `update-game`)
+   - Run `venus init` to create a new game config
+   - Or use `venus game configure` to update an existing config
    - Verify the `game.config.json` file is valid JSON
-   - For `publish-game`, ensure `game.config.json` exists in the current directory
 
-5. **"Game not found" or "Game has no version" error**
-   - Ensure you've created the game using `venus create-game` first
+5. **"Game not found" error**
+   - Ensure you've created the game using `venus init` first
    - Verify the game ID in `game.config.json` is correct
-   - Make sure you've created at least one version using `venus update-game` before publishing
+   - Check if you have access to edit this game with `venus list-games`
 
-6. **"Env not found" error**
-   - The environment you're trying to use doesn't exist
-   - Use `venus list-envs` to see all available environments (local, dev, prod)
-   - Make sure you're using the correct environment name with `--env` option
+6. **"No changes detected in build folder" warning**
+   - This means your build folder hasn't changed since the last deploy
+   - Make sure you've rebuilt your game before deploying
 
 7. **Version conflicts**
-   - When updating a game, the version must be higher than the current version
+   - When deploying, the version must be higher than the current version
    - Use appropriate bump type (major, minor, patch)
 
 8. **PATH not updated after installation (macOS/Linux)**
@@ -567,7 +624,8 @@ venus update-and-publish-game
 ### Getting Help
 
 - Check the command help: `venus --help`
-- Check specific command help: `venus <command> --help` (e.g., `venus login --help`, `venus create-game --help`, etc.)
+- Check specific command help: `venus <command> --help` (e.g., `venus login --help`, `venus deploy --help`)
+- Check game subcommand help: `venus game <command> --help` (e.g., `venus game info --help`)
 - Review the error messages carefully - they often contain helpful information
 - Make sure you're on the latest version by running `venus update`
 - Check the [GitHub releases](https://github.com/series-ai/venus_cli_releases/releases) for changelogs and known issues
